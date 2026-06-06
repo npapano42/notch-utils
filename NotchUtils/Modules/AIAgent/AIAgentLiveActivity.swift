@@ -5,7 +5,6 @@ import Combine
 /// into the LiveActivityQueue (Warp-style notifications).
 @MainActor
 final class AIAgentLiveActivityProvider: LiveActivityProviding {
-    var onActivity: ((LiveActivity) -> Void)?
 
     private weak var _monitor: ClaudeAgentMonitor?
     private var previousStatuses: [String: AgentStatus] = [:]

@@ -21,6 +21,24 @@ struct NotchRootView: View {
         .ignoresSafeArea()
     }
 
+    // MARK: - State-dependent sizing
+
+    private var notchContentWidth: CGFloat {
+        switch vm.state {
+        case .collapsed:  return vm.notchWidth
+        case .peeking:    return vm.peekingWidth
+        case .expanded:   return vm.expandedWidth
+        }
+    }
+
+    private var notchContentHeight: CGFloat {
+        switch vm.state {
+        case .collapsed:  return vm.collapsedHeight
+        case .peeking:    return vm.peekingHeight
+        case .expanded:   return vm.expandedHeight
+        }
+    }
+
     // MARK: - Notch layout
 
     @ViewBuilder
@@ -31,17 +49,11 @@ struct NotchRootView: View {
             ZStack {
                 NotchBackgroundShape(isExpanded: vm.state.isExpanded, notchWidth: vm.notchWidth)
                     .fill(Color.black)
-                    .frame(
-                        width: vm.state.isExpanded ? vm.expandedWidth : vm.notchWidth,
-                        height: vm.state.isExpanded ? vm.expandedHeight : vm.collapsedHeight
-                    )
-                    .animation(.spring(response: 0.38, dampingFraction: 0.78), value: vm.state.isExpanded)
+                    .frame(width: notchContentWidth, height: notchContentHeight)
+                    .animation(.spring(response: 0.38, dampingFraction: 0.78), value: vm.state)
 
                 contentView
-                    .frame(
-                        width: vm.state.isExpanded ? vm.expandedWidth : vm.notchWidth,
-                        height: vm.state.isExpanded ? vm.expandedHeight : vm.collapsedHeight
-                    )
+                    .frame(width: notchContentWidth, height: notchContentHeight)
                     .clipped()
             }
             .frame(height: vm.expandedHeight, alignment: .top)
@@ -58,17 +70,11 @@ struct NotchRootView: View {
         ZStack {
             Capsule()
                 .fill(Color.black)
-                .frame(
-                    width: vm.state.isExpanded ? vm.expandedWidth : 250,
-                    height: vm.state.isExpanded ? vm.expandedHeight : 36
-                )
-                .animation(.spring(response: 0.38, dampingFraction: 0.78), value: vm.state.isExpanded)
+                .frame(width: notchContentWidth, height: notchContentHeight)
+                .animation(.spring(response: 0.38, dampingFraction: 0.78), value: vm.state)
 
             contentView
-                .frame(
-                    width: vm.state.isExpanded ? vm.expandedWidth : 250,
-                    height: vm.state.isExpanded ? vm.expandedHeight : 36
-                )
+                .frame(width: notchContentWidth, height: notchContentHeight)
                 .clipped()
         }
         .frame(maxWidth: .infinity, alignment: .center)

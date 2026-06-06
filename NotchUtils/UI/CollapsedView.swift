@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// The compact view shown when the notch is in its default collapsed state.
+/// Shows a row of live-status accessories: media, timers, battery, then Claude sessions.
 /// Note: onTapGesture is bypassed by NotchWindowController's local mouse monitor
 /// because .nonactivatingPanel doesn't reliably fire SwiftUI tap gestures.
 /// onHover still works and is kept for the peeking state.
@@ -11,6 +12,9 @@ struct CollapsedView: View {
     var body: some View {
         HStack(spacing: 6) {
             Spacer()
+            MediaCollapsedAccessory()
+            TimerCollapsedAccessory()
+            BatteryCollapsedAccessory()
             AgentStatusPill()
             Spacer()
         }

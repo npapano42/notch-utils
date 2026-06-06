@@ -26,7 +26,8 @@ extension NotchModule {
 /// A source that can push transient peek-activities into the LiveActivityQueue.
 @MainActor
 protocol LiveActivityProviding: AnyObject {
-    var onActivity: ((LiveActivity) -> Void)? { get set }
+    func start()
+    func stop()
 }
 
 // MARK: - LiveActivity
@@ -40,13 +41,17 @@ struct LiveActivity: Identifiable {
     let duration: TimeInterval // how long to show the peek (0 = until dismissed)
     let priority: Int          // higher = shown first
 
+    /// When set, tapping the peek expands directly to this module instead of the first module.
+    let moduleID: String?
+
     init(
         icon: String,
         title: String,
         subtitle: String? = nil,
         color: Color = .accentColor,
         duration: TimeInterval = 4,
-        priority: Int = 0
+        priority: Int = 0,
+        moduleID: String? = nil
     ) {
         self.id = UUID()
         self.icon = icon
@@ -55,5 +60,6 @@ struct LiveActivity: Identifiable {
         self.color = color
         self.duration = duration
         self.priority = priority
+        self.moduleID = moduleID
     }
 }
