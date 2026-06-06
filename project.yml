@@ -1,0 +1,59 @@
+name: NotchUtils
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  bundleIdPrefix: com.nicholaspapano
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    SWIFT_STRICT_CONCURRENCY: targeted
+    PRODUCT_BUNDLE_IDENTIFIER: com.nicholaspapano.NotchUtils
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: YES
+    # Accessory app — no Dock icon
+    LSUIElement: YES
+
+targets:
+  NotchUtils:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: NotchUtils
+        excludes:
+          - Resources/hooks/**
+    resources:
+      - path: NotchUtils/Resources
+        excludes:
+          - hooks/*.swift
+    settings:
+      base:
+        INFOPLIST_FILE: NotchUtils/Resources/Info.plist
+        PRODUCT_NAME: NotchUtils
+        # No App Sandbox — required for ~/.claude access + Keychain
+        ENABLE_APP_SANDBOX: NO
+        OTHER_LDFLAGS: ""
+    entitlements:
+      path: NotchUtils/Resources/NotchUtils.entitlements
+      properties:
+        # Hardened runtime entitlements only (no sandbox)
+        com.apple.security.cs.allow-jit: false
+
+  NotchAgentHookHelper:
+    type: tool
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: NotchUtils/Resources/hooks
+        excludes:
+          - "*.json"
+    settings:
+      base:
+        PRODUCT_NAME: notch-agent-hook
+        SWIFT_VERSION: "6.0"
