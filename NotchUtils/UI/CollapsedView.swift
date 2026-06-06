@@ -1,6 +1,9 @@
 import SwiftUI
 
 /// The compact view shown when the notch is in its default collapsed state.
+/// Note: onTapGesture is bypassed by NotchWindowController's local mouse monitor
+/// because .nonactivatingPanel doesn't reliably fire SwiftUI tap gestures.
+/// onHover still works and is kept for the peeking state.
 struct CollapsedView: View {
     @EnvironmentObject private var vm: NotchViewModel
     @EnvironmentObject private var activityQueue: LiveActivityQueue
@@ -8,19 +11,14 @@ struct CollapsedView: View {
     var body: some View {
         HStack(spacing: 6) {
             Spacer()
-
-            // Minimal status indicators shown in the notch
             AgentStatusPill()
-
             Spacer()
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture {
-            vm.expand(to: vm.modules.first?.id)
-        }
         .onHover { hovering in
+            // onHover works fine in non-activating panels
             if hovering { vm.peek() }
         }
     }
@@ -30,7 +28,6 @@ struct CollapsedView: View {
 private struct AgentStatusPill: View {
     @EnvironmentObject private var vm: NotchViewModel
 
-    // Reach into the AIAgentModule from the module list
     private var agentModule: AIAgentModule? {
         vm.modules.first(where: { $0.id == AIAgentModule.moduleID }) as? AIAgentModule
     }

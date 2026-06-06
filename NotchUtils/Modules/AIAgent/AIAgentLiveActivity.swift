@@ -60,9 +60,12 @@ final class AIAgentLiveActivityProvider: LiveActivityProviding {
     }
 
     private func notifyTransition(session: AgentSession, from: AgentStatus?, to: AgentStatus) {
+        // Don't fire notifications for historical sessions discovered from log files at startup.
+        // We only notify on real transitions (from != nil), except for waiting (always urgent).
         let activity: LiveActivity
         switch to {
-        case .done:
+        case .done where from != nil:
+            // Only notify "finished" when we saw the session go running→done (real transition)
             activity = LiveActivity(
                 icon: "checkmark.circle.fill",
                 title: "Claude finished",
@@ -77,10 +80,10 @@ final class AIAgentLiveActivityProvider: LiveActivityProviding {
                 title: "Claude needs input",
                 subtitle: session.project,
                 color: .yellow,
-                duration: 0,  // stays until dismissed or user responds
+                duration: 0,
                 priority: 20
             )
-        case .running where from == .done || from == nil:
+        case .running where from == .done:
             activity = LiveActivity(
                 icon: "brain.head.profile",
                 title: "Claude started",

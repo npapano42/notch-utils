@@ -8,8 +8,9 @@ final class NotchWindowController {
     private var panel: NotchPanel?
     private var viewModel: NotchViewModel
     private let activityQueue = LiveActivityQueue()
-    // nonisolated(unsafe): only touched on main thread (setup + deinit), safe here
-    nonisolated(unsafe) private var mouseMonitor: Any?
+    // nonisolated(unsafe): touched only on main thread during setup/teardown
+    nonisolated(unsafe) private var globalMouseMonitor: Any?
+    nonisolated(unsafe) private var localMouseMonitor: Any?
 
     init() {
         let screen = NotchGeometry.notchScreen
@@ -32,12 +33,15 @@ final class NotchWindowController {
             .environmentObject(viewModel)
             .environmentObject(activityQueue)
 
-        panel.contentView = NSHostingView(rootView: rootView)
+        let hostingView = NSHostingView(rootView: rootView)
+        hostingView.frame = panel.contentRect(forFrameRect: frame)
+        hostingView.autoresizingMask = [.width, .height]
+        panel.contentView = hostingView
         panel.setFrame(frame, display: true)
         panel.orderFrontRegardless()
 
         self.panel = panel
-        setupMouseMonitor()
+        setupMouseMonitors()
     }
 
     func handleScreenChange() {
@@ -55,13 +59,23 @@ final class NotchWindowController {
         viewModel.modules = [agentModule]
     }
 
-    // MARK: - Mouse monitor (collapse on outside click)
+    // MARK: - Mouse monitors
 
-    private func setupMouseMonitor() {
-        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+    private func setupMouseMonitors() {
+        // LOCAL monitor: fires for events delivered to our own app/window.
+        // SwiftUI onTapGesture doesn't fire reliably inside a .nonactivatingPanel,
+        // so we handle expand/collapse here at the AppKit level.
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            Task { @MainActor [weak self] in
+                self?.handleLocalClick(event: event)
+            }
+            return event  // pass event through so SwiftUI can also handle it
+        }
+
+        // GLOBAL monitor: collapse when the user clicks outside our panel while expanded.
+        globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             Task { @MainActor in
                 guard let self, case .expanded = self.viewModel.state else { return }
-                // Check if click is outside the panel
                 let mouseLocation = NSEvent.mouseLocation
                 if let panelFrame = self.panel?.frame, !panelFrame.contains(mouseLocation) {
                     self.viewModel.collapse()
@@ -70,9 +84,27 @@ final class NotchWindowController {
         }
     }
 
-    deinit {
-        if let monitor = mouseMonitor {
-            NSEvent.removeMonitor(monitor)
+    private func handleLocalClick(event: NSEvent) {
+        guard let panel else { return }
+        // Convert click location to screen coordinates
+        let screenPt = panel.convertToScreen(NSRect(origin: event.locationInWindow, size: .zero)).origin
+
+        // Ignore clicks outside the panel
+        guard panel.frame.contains(screenPt) else { return }
+
+        switch viewModel.state {
+        case .collapsed, .peeking:
+            // Tap anywhere on the visible notch → expand to first module
+            viewModel.expand(to: viewModel.modules.first?.id)
+        case .expanded:
+            // Clicks inside the expanded panel are handled by SwiftUI (module content,
+            // tab bar, collapse handle). No action needed here.
+            break
         }
+    }
+
+    deinit {
+        if let m = globalMouseMonitor { NSEvent.removeMonitor(m) }
+        if let m = localMouseMonitor  { NSEvent.removeMonitor(m) }
     }
 }
