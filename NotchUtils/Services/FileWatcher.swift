@@ -6,14 +6,14 @@ final class FileWatcher {
     private var stream: FSEventStreamRef?
     private let paths: [String]
     private let latency: CFTimeInterval
-    private let callback: (_ changedPaths: [String]) -> Void
+    private let callback: @Sendable (_ changedPaths: [String]) -> Void
     private let queue: DispatchQueue
 
     init(
         paths: [String],
         latency: CFTimeInterval = 0.5,
         queue: DispatchQueue = DispatchQueue(label: "com.nicholaspapano.NotchUtils.FileWatcher"),
-        callback: @escaping (_ changedPaths: [String]) -> Void
+        callback: @escaping @Sendable (_ changedPaths: [String]) -> Void
     ) {
         self.paths = paths
         self.latency = latency

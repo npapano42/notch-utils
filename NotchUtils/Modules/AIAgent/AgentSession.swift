@@ -82,6 +82,14 @@ struct HookEvent: Decodable {
         timestamp = Date(timeIntervalSince1970: ts)
         model = try c.decodeIfPresent(String.self, forKey: .model)
     }
+
+    init(sessionID: String, event: HookEventType, cwd: String, timestamp: Date = Date(), model: String? = nil) {
+        self.sessionID = sessionID
+        self.event = event
+        self.cwd = cwd
+        self.timestamp = timestamp
+        self.model = model
+    }
 }
 
 enum HookEventType: String, Decodable {

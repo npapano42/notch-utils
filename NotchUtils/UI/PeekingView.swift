@@ -30,9 +30,9 @@ struct PeekingView: View {
 
                     Spacer()
 
-                    // Tap to expand fully
+                    // Tap to expand — prefer the activity's source module, else first module
                     Button {
-                        vm.expand(to: vm.modules.first?.id)
+                        vm.expand(to: activityQueue.current?.moduleID ?? vm.modules.first?.id)
                     } label: {
                         Image(systemName: "chevron.down.circle.fill")
                             .foregroundStyle(.white.opacity(0.5))
@@ -43,7 +43,7 @@ struct PeekingView: View {
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    vm.expand(to: vm.modules.first?.id)
+                    vm.expand(to: activityQueue.current?.moduleID ?? vm.modules.first?.id)
                 }
             }
         }

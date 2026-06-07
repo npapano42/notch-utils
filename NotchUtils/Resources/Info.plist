@@ -26,9 +26,7 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>NotchUtils shows local weather conditions in the notch.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>NotchUtils shows Bluetooth device connection status in the notch.</string>
-	<key>NSCalendarsUsageDescription</key>
+<key>NSCalendarsUsageDescription</key>
 	<string>NotchUtils shows upcoming events in the notch and alerts you when a meeting is about to start.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>NotchUtils shows upcoming events in the notch and alerts you when a meeting is about to start.</string>

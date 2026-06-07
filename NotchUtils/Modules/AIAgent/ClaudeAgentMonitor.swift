@@ -70,7 +70,7 @@ final class ClaudeAgentMonitor: ObservableObject {
         }
     }
 
-    private func applyHookEvent(_ event: HookEvent) {
+    func applyHookEvent(_ event: HookEvent) {
         let projectName = URL(fileURLWithPath: event.cwd).lastPathComponent
 
         if let idx = sessions.firstIndex(where: { $0.id == event.sessionID }) {

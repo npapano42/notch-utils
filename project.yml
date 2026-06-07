@@ -39,11 +39,33 @@ targets:
         # No App Sandbox — required for ~/.claude access + Keychain
         ENABLE_APP_SANDBOX: NO
         OTHER_LDFLAGS: ""
+    dependencies:
+      - target: NotchAgentHookHelper
+        embed: false
+    postCompileScripts:
+      - name: "Embed notch-agent-hook"
+        script: |
+          cp "${BUILT_PRODUCTS_DIR}/notch-agent-hook" \
+             "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/notch-agent-hook"
     entitlements:
       path: NotchUtils/Resources/NotchUtils.entitlements
       properties:
         # Hardened runtime entitlements only (no sandbox)
         com.apple.security.cs.allow-jit: false
+
+  NotchUtilsTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: NotchUtilsTests
+    dependencies:
+      - target: NotchUtils
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nicholaspapano.NotchUtilsTests
+        SWIFT_STRICT_CONCURRENCY: targeted
+        GENERATE_INFOPLIST_FILE: YES
 
   NotchAgentHookHelper:
     type: tool
