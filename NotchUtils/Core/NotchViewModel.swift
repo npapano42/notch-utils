@@ -36,7 +36,11 @@ final class NotchViewModel: ObservableObject {
     // Collapsed height = menu bar height (26 px on notch Macs)
     var collapsedHeight: CGFloat { hasNotch ? (screen.safeAreaInsets.top + 8) : 36 }
     var expandedHeight: CGFloat { 340 }
-    var expandedWidth: CGFloat { hasNotch ? notchWidth + 120 : 400 }
+    // Extra width accommodates the 4-tab bar (Home / Claude / Calendar / Notes).
+    var expandedWidth: CGFloat { hasNotch ? notchWidth + 220 : 460 }
+    // Peek pill needs room for icon + title + subtitle + chevron.
+    var peekingWidth: CGFloat { hasNotch ? notchWidth + 160 : 360 }
+    var peekingHeight: CGFloat { hasNotch ? collapsedHeight + 24 : 52 }
 
     // Live activity queue (injected)
     let activityQueue: LiveActivityQueue
@@ -79,6 +83,15 @@ final class NotchViewModel: ObservableObject {
         guard case .collapsed = state else { return }
         withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
             state = .peeking
+        }
+    }
+
+    /// Called when the live-activity queue clears. Collapses only if currently peeking
+    /// (never interrupts an expanded session the user is actively viewing).
+    func endPeekIfNeeded() {
+        guard case .peeking = state else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            state = .collapsed
         }
     }
 

@@ -80,6 +80,18 @@ The core differentiating feature. Files:
 ### Hook helper
 `NotchUtils/Resources/hooks/main.swift` — tiny CLI (`notch-agent-hook`) invoked by Claude Code hooks. Reads `CLAUDE_SESSION_ID`, `CLAUDE_CWD`, `CLAUDE_MODEL` env vars; writes a JSON event file. Built as the `NotchAgentHookHelper` Xcode target.
 
+## Skills
+
+Project skills live in `.claude/commands/`. Current skills: `build`, `rebuild`, `run-app`, `verify`.
+
+**If you use a skill and it doesn't do what it should, update it before moving on.** Don't work around a broken skill — fix the skill so the next use works without debugging. For example, the `verify` skill initially didn't explain how to handle a full-width transparent panel (clicks go to our app even when `hitTest` returns nil, so the global mouse monitor never fires for side-of-notch clicks). That kind of app-specific context belongs in the skill so future runs don't repeat the same investigation.
+
+What "update it" means in practice:
+- Add the correct build/launch commands if they were wrong or missing
+- Document platform-specific gotchas discovered during the run (e.g. cliclick coordinate system, `panelFrame` vs active content bounds)
+- Tighten the verification steps so the skill exercises the actual surface, not just a happy path
+- If a skill needed external tools (`cliclick`, etc.), note the `brew install` in the skill
+
 ## Key Conventions
 
 - All UI and module code must be `@MainActor`-isolated. Protocol requirements in `NotchModule` and `LiveActivityProviding` are `@MainActor`.

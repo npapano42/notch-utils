@@ -11,8 +11,11 @@ struct SettingsView: View {
 
             claudeSettingsTab
                 .tabItem { Label("Claude", systemImage: "brain.head.profile") }
+
+            LiveActivitiesSettingsTab()
+                .tabItem { Label("Live Activities", systemImage: "livephoto") }
         }
-        .frame(width: 440, height: 300)
+        .frame(width: 440, height: 380)
     }
 
     // MARK: - Claude tab
@@ -69,6 +72,37 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 LabeledContent("Session logs", value: "~/.claude/projects/**/*.jsonl")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .padding()
+    }
+}
+
+// MARK: - Live Activities tab
+
+private struct LiveActivitiesSettingsTab: View {
+    @AppStorage("liveactivity.media")     private var mediaEnabled     = true
+    @AppStorage("liveactivity.battery")   private var batteryEnabled   = true
+    @AppStorage("liveactivity.downloads") private var downloadsEnabled = true
+    @AppStorage("liveactivity.timers")    private var timersEnabled    = true
+    @AppStorage("liveactivity.bluetooth") private var bluetoothEnabled = true
+    @AppStorage("liveactivity.weather")   private var weatherEnabled   = true
+
+    var body: some View {
+        Form {
+            Section("Enable / Disable") {
+                Toggle("Media & Now Playing",    isOn: $mediaEnabled)
+                Toggle("Battery & Charging",     isOn: $batteryEnabled)
+                Toggle("Downloads & AirDrop",    isOn: $downloadsEnabled)
+                Toggle("Timers",                 isOn: $timersEnabled)
+                Toggle("Bluetooth",              isOn: $bluetoothEnabled)
+                Toggle("Weather",                isOn: $weatherEnabled)
+            }
+            Section("Weather") {
+                Text("Uses Open-Meteo (free, no API key). Requires location access.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
