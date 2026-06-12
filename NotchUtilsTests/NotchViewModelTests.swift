@@ -84,4 +84,46 @@ final class NotchViewModelTests: XCTestCase {
         sut.peek()
         XCTAssertEqual(sut.state, .peeking)
     }
+
+    // MARK: - dropTarget
+
+    func testEnterDropTargetFromCollapsed() {
+        sut.enterDropTarget()
+        XCTAssertEqual(sut.state, .dropTarget)
+    }
+
+    func testExitDropTargetReturnsToCollapsed() {
+        sut.enterDropTarget()
+        sut.exitDropTarget()
+        XCTAssertEqual(sut.state, .collapsed)
+    }
+
+    func testEnterDropTargetIsNoOpWhenExpanded() {
+        sut.expand(to: "mod")
+        sut.enterDropTarget()
+        XCTAssertEqual(sut.state, .expanded("mod"))
+    }
+
+    func testEnterDropTargetIsNoOpWhenPeeking() {
+        sut.peek()
+        sut.enterDropTarget()
+        XCTAssertEqual(sut.state, .peeking)
+    }
+
+    func testExitDropTargetIsNoOpWhenCollapsed() {
+        sut.exitDropTarget()
+        XCTAssertEqual(sut.state, .collapsed)
+    }
+
+    func testExitDropTargetIsNoOpWhenExpanded() {
+        sut.expand(to: "mod")
+        sut.exitDropTarget()
+        XCTAssertEqual(sut.state, .expanded("mod"))
+    }
+
+    func testDropTargetIsNotExpanded() {
+        sut.enterDropTarget()
+        XCTAssertFalse(sut.state.isExpanded)
+        XCTAssertNil(sut.state.expandedModuleID)
+    }
 }

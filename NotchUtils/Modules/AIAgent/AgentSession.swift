@@ -53,7 +53,7 @@ struct AgentSession: Identifiable, Equatable {
     var cacheReadTokens: Int = 0
     var cacheWriteTokens: Int = 0
 
-    var totalTokens: Int { inputTokens + outputTokens }
+    var totalTokens: Int { inputTokens + outputTokens + cacheReadTokens + cacheWriteTokens }
 }
 
 // MARK: - Hook event (written by the bundled helper)

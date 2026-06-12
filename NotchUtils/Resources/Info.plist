@@ -24,6 +24,8 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>NotchUtils shows Bluetooth device connections and disconnections in the notch.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>NotchUtils shows local weather conditions in the notch.</string>
 <key>NSCalendarsUsageDescription</key>

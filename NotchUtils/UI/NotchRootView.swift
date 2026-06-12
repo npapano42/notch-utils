@@ -5,6 +5,7 @@ import SwiftUI
 struct NotchRootView: View {
     @EnvironmentObject private var vm: NotchViewModel
     @EnvironmentObject private var activityQueue: LiveActivityQueue
+    @EnvironmentObject private var conversionStore: ConversionStore
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -25,17 +26,19 @@ struct NotchRootView: View {
 
     private var notchContentWidth: CGFloat {
         switch vm.state {
-        case .collapsed:  return vm.notchWidth
-        case .peeking:    return vm.peekingWidth
-        case .expanded:   return vm.expandedWidth
+        case .collapsed:   return vm.notchWidth
+        case .peeking:     return vm.peekingWidth
+        case .expanded:    return vm.expandedWidth
+        case .dropTarget:  return vm.dropTargetWidth
         }
     }
 
     private var notchContentHeight: CGFloat {
         switch vm.state {
-        case .collapsed:  return vm.collapsedHeight
-        case .peeking:    return vm.peekingHeight
-        case .expanded:   return vm.expandedHeight
+        case .collapsed:   return vm.collapsedHeight
+        case .peeking:     return vm.peekingHeight
+        case .expanded:    return vm.expandedHeight
+        case .dropTarget:  return vm.dropTargetHeight
         }
     }
 
@@ -96,6 +99,9 @@ struct NotchRootView: View {
                 ExpandedView(module: module)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
+        case .dropTarget:
+            DropZoneView()
+                .transition(.opacity)
         }
     }
 }
