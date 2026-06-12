@@ -7,6 +7,8 @@ enum NotchState: Equatable {
     case collapsed
     case peeking
     case expanded(String) // module id
+    /// Transient: user is dragging image files over the notch.
+    case dropTarget
 
     var isExpanded: Bool {
         if case .expanded = self { return true }
@@ -36,11 +38,14 @@ final class NotchViewModel: ObservableObject {
     // Collapsed height = menu bar height (26 px on notch Macs)
     var collapsedHeight: CGFloat { hasNotch ? (screen.safeAreaInsets.top + 8) : 36 }
     var expandedHeight: CGFloat { 340 }
-    // Extra width accommodates the 4-tab bar (Home / Claude / Calendar / Notes).
-    var expandedWidth: CGFloat { hasNotch ? notchWidth + 220 : 460 }
+    // Extra width accommodates the 5-tab bar (Home / Claude / Calendar / Notes / Convert).
+    var expandedWidth: CGFloat { hasNotch ? notchWidth + 260 : 500 }
     // Peek pill needs room for icon + title + subtitle + chevron.
     var peekingWidth: CGFloat { hasNotch ? notchWidth + 160 : 360 }
     var peekingHeight: CGFloat { hasNotch ? collapsedHeight + 24 : 52 }
+    // Drop target: wide enough for 3 zones; taller than the collapsed pill.
+    var dropTargetWidth: CGFloat { hasNotch ? notchWidth + 260 : 500 }
+    var dropTargetHeight: CGFloat { hasNotch ? collapsedHeight + 44 : 72 }
 
     // Live activity queue (injected)
     let activityQueue: LiveActivityQueue
@@ -91,6 +96,23 @@ final class NotchViewModel: ObservableObject {
     func endPeekIfNeeded() {
         guard case .peeking = state else { return }
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            state = .collapsed
+        }
+    }
+
+    /// Enter the drop-target state when the user drags image files over the notch.
+    /// No-ops if expanded (never interrupt an active session).
+    func enterDropTarget() {
+        guard case .collapsed = state else { return }
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.8)) {
+            state = .dropTarget
+        }
+    }
+
+    /// Return to collapsed after a drop completes or the drag is cancelled.
+    func exitDropTarget() {
+        guard case .dropTarget = state else { return }
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
             state = .collapsed
         }
     }

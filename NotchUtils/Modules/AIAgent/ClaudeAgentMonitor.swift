@@ -117,31 +117,53 @@ final class ClaudeAgentMonitor: ObservableObject {
     // MARK: - JSONL log entries
 
     private func handleLogEntries(_ entries: [SessionLogEntry]) {
-        // Update usage
         usageMonitor.update(with: entries)
 
-        // Upsert sessions discovered from logs (provides multi-session history
-        // even without hooks installed)
+        // Sum all turns per session — entries now represent every assistant message.
+        struct Totals {
+            var model: String?
+            var inputTokens = 0
+            var outputTokens = 0
+            var cacheReadTokens = 0
+            var cacheWriteTokens = 0
+            var latestTimestamp = Date.distantPast
+            var projectPath = ""
+        }
+        var bySession: [String: Totals] = [:]
         for entry in entries {
-            let projectName = SessionLogWatcher.decodedProjectName(from: entry.projectPath)
-            if let idx = sessions.firstIndex(where: { $0.id == entry.sessionID }) {
-                // Update model and token counts from log
-                if let model = entry.model { sessions[idx].model = model }
-                if let usage = entry.usage {
-                    sessions[idx].inputTokens = usage.inputTokens ?? sessions[idx].inputTokens
-                    sessions[idx].outputTokens = usage.outputTokens ?? sessions[idx].outputTokens
-                    sessions[idx].cacheReadTokens = usage.cacheReadInputTokens ?? sessions[idx].cacheReadTokens
-                    sessions[idx].cacheWriteTokens = usage.cacheCreationInputTokens ?? sessions[idx].cacheWriteTokens
-                }
+            var t = bySession[entry.sessionID] ?? Totals()
+            t.projectPath = entry.projectPath
+            if let m = entry.model { t.model = m }
+            t.inputTokens      += entry.usage?.inputTokens            ?? 0
+            t.outputTokens     += entry.usage?.outputTokens           ?? 0
+            t.cacheReadTokens  += entry.usage?.cacheReadInputTokens   ?? 0
+            t.cacheWriteTokens += entry.usage?.cacheCreationInputTokens ?? 0
+            if entry.timestamp > t.latestTimestamp { t.latestTimestamp = entry.timestamp }
+            bySession[entry.sessionID] = t
+        }
+
+        for (sessionID, totals) in bySession {
+            let projectName = SessionLogWatcher.decodedProjectName(from: totals.projectPath)
+            if let idx = sessions.firstIndex(where: { $0.id == sessionID }) {
+                if let model = totals.model { sessions[idx].model = model }
+                sessions[idx].inputTokens      = totals.inputTokens
+                sessions[idx].outputTokens     = totals.outputTokens
+                sessions[idx].cacheReadTokens  = totals.cacheReadTokens
+                sessions[idx].cacheWriteTokens = totals.cacheWriteTokens
             } else {
-                // Session discovered only via logs (no hook event yet)
-                sessions.append(AgentSession(
-                    id: entry.sessionID,
+                let ts = totals.latestTimestamp == .distantPast ? Date() : totals.latestTimestamp
+                var session = AgentSession(
+                    id: sessionID,
                     project: projectName,
-                    status: .done,  // assume done if only in logs
-                    model: entry.model,
-                    lastActivity: entry.timestamp
-                ))
+                    status: .done,
+                    model: totals.model,
+                    lastActivity: ts
+                )
+                session.inputTokens      = totals.inputTokens
+                session.outputTokens     = totals.outputTokens
+                session.cacheReadTokens  = totals.cacheReadTokens
+                session.cacheWriteTokens = totals.cacheWriteTokens
+                sessions.append(session)
             }
         }
         sessions.sort { $0.lastActivity > $1.lastActivity }

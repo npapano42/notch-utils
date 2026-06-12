@@ -7,10 +7,13 @@ struct ExpandedView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Module tab bar (shown when there are multiple modules)
+            // Module tab bar (shown when there are multiple modules).
+            // On notch screens the panel starts at y=0 (top of display), so the physical
+            // notch camera covers the first safeAreaInsets.top (~32 pt). Push the bar below
+            // that so all tab labels are visible below the camera housing.
             if vm.modules.count > 1 {
                 ModuleTabBar()
-                    .padding(.top, 10)
+                    .padding(.top, vm.hasNotch ? vm.screen.safeAreaInsets.top + 4 : 10)
             }
 
             // Active module content

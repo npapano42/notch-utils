@@ -11,6 +11,7 @@ final class NotchWindowController {
     private var viewModel: NotchViewModel
     private let activityQueue = LiveActivityQueue()
     private var liveActivityCenter: LiveActivityCenter!
+    private var imageConvertModule: ImageConvertModule!
     private var stateCancellable: AnyCancellable?
     private var peekCancellable: AnyCancellable?
     // nonisolated(unsafe): touched only on main thread during setup/teardown
@@ -41,6 +42,7 @@ final class NotchWindowController {
             .environmentObject(viewModel)
             .environmentObject(activityQueue)
             .environmentObject(liveActivityCenter)
+            .environmentObject(imageConvertModule.store)
 
         let container = NotchHitTestContainerView()
         container.frame = panel.contentRect(forFrameRect: frame)
@@ -50,6 +52,10 @@ final class NotchWindowController {
         hostingView.frame = container.bounds
         hostingView.autoresizingMask = [.width, .height]
         container.addSubview(hostingView)
+
+        // Register as drop destination for image files dragged onto the notch.
+        container.registerForDraggedTypes([.fileURL])
+        container.dragDelegate = self
 
         panel.contentView = container
         panel.setFrame(frame, display: true)
@@ -101,9 +107,10 @@ final class NotchWindowController {
         let dashboard      = DashboardModule(agent: agentModule.monitor,
                                              calendar: calendarStore,
                                              notes: notesStore)
+        imageConvertModule = ImageConvertModule(activityQueue: activityQueue)
 
         // Dashboard first so it's the default expand target
-        viewModel.modules = [dashboard, agentModule, calendarModule, notesModule]
+        viewModel.modules = [dashboard, agentModule, calendarModule, notesModule, imageConvertModule]
     }
 
     // MARK: - Mouse monitors
@@ -168,6 +175,8 @@ final class NotchWindowController {
                     viewModel.collapse()
                 }
             }
+        case .dropTarget:
+            break // drag in progress; ignore stray clicks
         }
     }
 
@@ -183,6 +192,9 @@ final class NotchWindowController {
         case .expanded:
             container.activeHalfWidth = viewModel.expandedWidth / 2
             container.activeHeight = viewModel.expandedHeight
+        case .dropTarget:
+            container.activeHalfWidth = viewModel.dropTargetWidth / 2
+            container.activeHeight = viewModel.dropTargetHeight
         }
     }
 
@@ -209,26 +221,30 @@ final class NotchWindowController {
     private func setupMousePassthrough() {
         // AppKit event monitors are always called on the main thread, so MainActor.assumeIsolated
         // is safe here and avoids async dispatch delays that would cause a race with click events.
-        globalMouseMoveMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateMousePassthrough() }
+        globalMouseMoveMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
+            MainActor.assumeIsolated { self?.updateMousePassthrough(isDrag: event.type == .leftMouseDragged) }
         }
         // Local monitor fires when cursor moves while the panel is active (ignoresMouseEvents = false).
         // Needed to detect when the cursor exits the notch area so ignoresMouseEvents can be re-enabled.
         localMouseMoveMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
-            MainActor.assumeIsolated { self?.updateMousePassthrough() }
+            MainActor.assumeIsolated { self?.updateMousePassthrough(isDrag: event.type == .leftMouseDragged) }
             return event
         }
         updateMousePassthrough()
     }
 
-    private func updateMousePassthrough() {
+    private func updateMousePassthrough(isDrag: Bool = false) {
         guard let panel, let container = hitTestContainer else { return }
         let loc = NSEvent.mouseLocation
         let frame = panel.frame
         let midX = frame.midX
-        let isOverActive = abs(loc.x - midX) <= container.activeHalfWidth
+        // During a file drag, widen the passthrough zone so the drag reaches the notch
+        // before the panel decides to block it. This ensures draggingEntered: fires reliably.
+        let halfWidth = isDrag ? (viewModel.dropTargetWidth / 2) : container.activeHalfWidth
+        let height: CGFloat = isDrag ? 60 : container.activeHeight
+        let isOverActive = abs(loc.x - midX) <= halfWidth
             && loc.y <= frame.maxY
-            && loc.y >= frame.maxY - container.activeHeight
+            && loc.y >= frame.maxY - height
         panel.ignoresMouseEvents = !isOverActive
     }
 
@@ -237,5 +253,30 @@ final class NotchWindowController {
         if let m = localMouseMonitor      { NSEvent.removeMonitor(m) }
         if let m = globalMouseMoveMonitor { NSEvent.removeMonitor(m) }
         if let m = localMouseMoveMonitor  { NSEvent.removeMonitor(m) }
+    }
+}
+
+// MARK: - NotchDragDelegate
+
+extension NotchWindowController: NotchDragDelegate {
+
+    func dragEntered() {
+        viewModel.enterDropTarget()
+    }
+
+    func dragUpdated(xFraction: CGFloat) {
+        imageConvertModule.store.hoveredFormat = ImageFormat.zone(for: xFraction)
+    }
+
+    func performDrop(urls: [URL], xFraction: CGFloat) {
+        let format = ImageFormat.zone(for: xFraction)
+        imageConvertModule.store.runConversion(urls: urls, to: format)
+        imageConvertModule.store.hoveredFormat = nil
+        viewModel.exitDropTarget()
+    }
+
+    func dragExited() {
+        imageConvertModule.store.hoveredFormat = nil
+        viewModel.exitDropTarget()
     }
 }

@@ -9,13 +9,14 @@ struct UsageWindow {
     var cacheReadTokens: Int = 0
     var cacheWriteTokens: Int = 0
 
-    var totalTokens: Int { inputTokens + outputTokens }
+    var totalTokens: Int { inputTokens + outputTokens + cacheReadTokens + cacheWriteTokens }
     var estimatedCost: Double {
-        // Rough estimate: Claude Sonnet pricing as baseline
-        // $3/M input, $15/M output (adjust when Anthropic publishes Max plan rates)
-        let inputCost = Double(inputTokens) / 1_000_000 * 3.0
-        let outputCost = Double(outputTokens) / 1_000_000 * 15.0
-        return inputCost + outputCost
+        // Claude Sonnet pricing: $3/M input, $15/M output, $0.30/M cache read, $3.75/M cache write
+        let inputCost     = Double(inputTokens)     / 1_000_000 * 3.0
+        let outputCost    = Double(outputTokens)    / 1_000_000 * 15.0
+        let cacheReadCost = Double(cacheReadTokens) / 1_000_000 * 0.30
+        let cacheWriteCost = Double(cacheWriteTokens) / 1_000_000 * 3.75
+        return inputCost + outputCost + cacheReadCost + cacheWriteCost
     }
 }
 

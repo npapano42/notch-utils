@@ -9,9 +9,10 @@ private struct JSONLEntry: Decodable {
     let message: MessagePayload?
     let sessionId: String?
     let model: String?
+    let timestamp: String?  // ISO8601, present on most entry types
 
     enum CodingKeys: String, CodingKey {
-        case type, role, message, model
+        case type, role, message, model, timestamp
         case sessionId = "session_id"
     }
 }
@@ -43,7 +44,7 @@ struct SessionLogEntry {
     let projectPath: String   // the ~/.claude/projects/<encoded-path> directory
     let model: String?
     let usage: UsagePayload?
-    let timestamp: Date       // file modification date
+    let timestamp: Date       // per-message timestamp (falls back to file mod date)
 }
 
 // MARK: - SessionLogWatcher
@@ -92,14 +93,9 @@ final class SessionLogWatcher: @unchecked Sendable {
 
     // MARK: - Parsing
 
+    // Trigger a full rescan on any file change so UsageMonitor always gets the complete set.
     private func processChanges(at paths: [String]) async {
-        var entries: [SessionLogEntry] = []
-        for path in paths {
-            if let entry = await parseLastEntry(at: URL(fileURLWithPath: path)) {
-                entries.append(entry)
-            }
-        }
-        if !entries.isEmpty { onUpdate?(entries) }
+        await scanAll()
     }
 
     private func scanAll() async {
@@ -116,56 +112,51 @@ final class SessionLogWatcher: @unchecked Sendable {
             ).filter({ $0.pathExtension == "jsonl" }) else { continue }
 
             for file in jsonlFiles {
-                if let entry = await parseLastEntry(at: file) {
-                    entries.append(entry)
-                }
+                entries.append(contentsOf: await parseAllEntries(at: file))
             }
         }
-        if !entries.isEmpty { onUpdate?(entries) }
+        onUpdate?(entries)
     }
 
-    /// Parse the last assistant message from the JSONL file to get session ID, model, usage.
-    private func parseLastEntry(at url: URL) async -> SessionLogEntry? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
+    /// Returns one SessionLogEntry per assistant message that carries usage data.
+    private func parseAllEntries(at url: URL) async -> [SessionLogEntry] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
         let lines = String(decoding: data, as: UTF8.self)
             .components(separatedBy: .newlines)
             .filter { !$0.isEmpty }
 
-        // Walk backwards to find the last assistant message with usage
         let decoder = JSONDecoder()
-        for line in lines.reversed() {
-            guard let lineData = line.data(using: .utf8),
-                  let entry = try? decoder.decode(JSONLEntry.self, from: lineData) else { continue }
-
-            // We want assistant-role messages with usage, or summary entries
-            if entry.role == "assistant" || entry.type == "assistant",
-               let usage = entry.message?.usage ?? nil {
-                let sessionID = entry.sessionId ?? url.deletingPathExtension().lastPathComponent
-                let projectPath = url.deletingLastPathComponent().lastPathComponent
-                let modDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey])
-                    .contentModificationDate) ?? Date()
-                return SessionLogEntry(
-                    sessionID: sessionID,
-                    projectPath: projectPath,
-                    model: entry.model ?? entry.message?.model,
-                    usage: usage,
-                    timestamp: modDate
-                )
-            }
-        }
-
-        // Fallback: no usage found, but file exists → return minimal entry
-        let sessionID = url.deletingPathExtension().lastPathComponent
+        let isoFormatter = ISO8601DateFormatter()
         let projectPath = url.deletingLastPathComponent().lastPathComponent
         let modDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey])
             .contentModificationDate) ?? Date()
-        return SessionLogEntry(
-            sessionID: sessionID,
-            projectPath: projectPath,
-            model: nil,
-            usage: nil,
-            timestamp: modDate
-        )
+        var entries: [SessionLogEntry] = []
+
+        for line in lines {
+            guard let lineData = line.data(using: .utf8),
+                  let entry = try? decoder.decode(JSONLEntry.self, from: lineData) else { continue }
+
+            guard (entry.role == "assistant" || entry.type == "assistant"),
+                  let usage = entry.message?.usage else { continue }
+
+            let sessionID = entry.sessionId ?? url.deletingPathExtension().lastPathComponent
+            let timestamp: Date
+            if let ts = entry.timestamp, let parsed = isoFormatter.date(from: ts) {
+                timestamp = parsed
+            } else {
+                timestamp = modDate
+            }
+
+            entries.append(SessionLogEntry(
+                sessionID: sessionID,
+                projectPath: projectPath,
+                model: entry.model ?? entry.message?.model,
+                usage: usage,
+                timestamp: timestamp
+            ))
+        }
+
+        return entries
     }
 
     /// Decode project path: ~/.claude/projects uses URL-encoded directory names.
